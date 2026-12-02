@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="format-detection" content="telephone=no">
 <title>Doces da Analu</title>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#d72c62"><link rel="icon" href="favicon.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -235,7 +235,7 @@ vendas:{t:'Vendas',s:'Cada venda baixa o estoque e lança a receita automaticame
  fmt:{numero:r=>'#'+r.numero},acts:[['receipt','Comprovante',recibo],['x','Cancelar venda',r=>confirm('Cancelar esta venda? O estoque será devolvido.')&&upd('vendas',r.id,{status:'Cancelada'},'Venda cancelada'),r=>r.status!=='Cancelada']]},
 encomendas:{t:'Encomendas',s:'O sinal e o saldo a receber são lançados no financeiro automaticamente',one:'encomenda',f:[['cliente_id','Cliente','ref',['clientes','nome']],['descricao','Descrição','area',,'req'],['data_entrega','Entrega','date',,'req'],['valor','Valor total','money'],['sinal','Sinal pago','money'],['status','Status','select',['Novo','Em produção','Pronto','Entregue','Cancelado']]],
  acts:[['check','Marcar como entregue',r=>upd('encomendas',r.id,{status:'Entregue'},'Encomenda entregue'),r=>!['Entregue','Cancelado'].includes(r.status)]]},
-insumos:{t:'Insumos e embalagens',s:'O que você compra e quanto custa',one:'insumo',warn:r=>num(r.quantidade)<=num(r.minimo),live:insLive,def:{tipo:'Matéria-prima',unidade:'un',qtd_embalagem:1,quantidade:0,minimo:1},
+insumos:{t:'Insumos e embalagens',s:'O que você compra e quanto custa',one:'insumo',warn:r=>!isMir(r)&&num(r.quantidade)<=num(r.minimo),live:insLive,def:{tipo:'Matéria-prima',unidade:'un',qtd_embalagem:1,quantidade:0,minimo:1},
  check:v=>!(v.qtd_embalagem>0)?'Informe quanto você comprou (maior que zero).':v.quantidade<0||v.minimo<0?'Estoque não pode ser negativo.':null,
  f:[['nome','Nome','text',,'req'],['tipo','Tipo','select',['Matéria-prima','Embalagem']],['unidade','Como você compra / conta este item?','select',[['un','Por unidade (lata, caixa, forminha, uva…)'],['kg','Por quilo (kg)'],['g','Por grama (g)'],['L','Por litro (L)'],['ml','Por mililitro (ml)']],'nolist'],['qtd_embalagem','Quanto vem na embalagem','number',,'req'],['preco_embalagem','Quanto paguei (R$)','money',,'nolist'],['uso','Quantas vezes você usa este item?','select',[['varias','Aos poucos, em várias produções (ex.: manteiga)'],['uma','Uma vez só — uso a embalagem inteira (ex.: lata de leite condensado)']],'nolist'],['calc','','info',,'nolist'],
  ['custo_unit','Custo por g / ml / un','money',,'ro'],['quantidade','Em estoque agora','number'],['minimo','Estoque mínimo (avisa quando chegar nele)','number']],
@@ -314,7 +314,7 @@ const waNum=()=>{let d=String(CFG.whatsapp_aviso||WA_DEF).replace(/\D/g,'');if(d
 let lowDis='';
 async function lowCheck(){
  if(!me||!(ALLOW[me.nivel]||[]).includes('estoque'))return;
- const {data,error}=await sb.from('insumos').select('nome,quantidade,minimo,unidade');if(error)return;
+ const {data,error}=await sb.from('insumos').select('nome,quantidade,minimo,unidade').not('nome','ilike','%(base)');if(error)return;
  const low=data.filter(i=>num(i.quantidade)<=num(i.minimo)),sig=low.map(i=>i.nome+i.quantidade).sort().join('|');let b=$('#lowB');
  if(!low.length||sig===lowDis){b?.remove();return}
  if(!b){b=document.createElement('div');b.id='lowB';document.body.append(b)}
@@ -525,7 +525,7 @@ async function concluirProd(r){
  const [F,I,P]=await Promise.all([sb.from('ficha_tecnica').select('*').eq('produto_id',r.produto_id).then(x=>x.data||[]),all('insumos'),all('produtos')]);
  const p=P.find(x=>x.id===r.produto_id),rend=num(p?.rendimento)||1,I2=new Map(I.map(i=>[i.id,i]));
  if(!F.length&&!confirm('Esta receita não tem ingredientes cadastrados, então nenhum insumo será baixado.\nConcluir mesmo assim?'))return;
- const falta=F.map(f=>{const i=I2.get(f.insumo_id);if(!i)return null;const need=conv(f.quantidade,f.unidade||i.unidade,i.unidade)*num(r.quantidade)/rend;return need>num(i.quantidade)+1e-9?`• ${i.nome}: precisa de ${fmtN(need)} ${i.unidade}, tem ${fmtN(i.quantidade)}`:null}).filter(Boolean);
+ const falta=F.map(f=>{const i=I2.get(f.insumo_id);if(!i||isMir(i))return null;const need=conv(f.quantidade,f.unidade||i.unidade,i.unidade)*num(r.quantidade)/rend;return need>num(i.quantidade)+1e-9?`• ${i.nome}: precisa de ${fmtN(need)} ${i.unidade}, tem ${fmtN(i.quantidade)}`:null}).filter(Boolean);
  if(falta.length&&!confirm('Faltam insumos para esta produção:\n'+falta.join('\n')+'\n\nConcluir mesmo assim? O estoque desses itens ficará negativo.'))return;
  upd('ordens_producao',r.id,{status:'Concluída'},'Produção concluída — insumos baixados e estoque atualizado')}
 
@@ -678,6 +678,14 @@ AIH.producao=['Como organizar a produção do dia para perder menos tempo?'];
 /* ===== 1 · zero cache: recalcula custos a partir dos insumos atuais e grava no banco ===== */
 let xBusy=false,xQuiet=0,xGoAt=0;const xLast={};
 async function xSet(tb,id,k,val,cur){if(Math.abs(val-num(cur))<=1e-6||xLast[tb+id+k]===val)return;xLast[tb+id+k]=val;xQuiet=Date.now()+4000;await sb.from(tb).update({[k]:val}).eq('id',id)}
+const isBase=p=>/^base/i.test((p.categoria||'').trim()),isMir=i=>/\(base\)$/.test(i?.nome||'');
+/* receita "Base" (ex.: massa de brigadeiro) vira um ingrediente em gramas, com custo proporcional ao que cada receita usa */
+async function xBase(p,tot,c,I,Im){
+ const nome=p.nome+' (base)',rend=num(p.rendimento)||1,m=I.find(i=>i.nome===nome);if(!(tot>0))return;
+ const v={qtd_embalagem:rend,preco_embalagem:Math.round(tot*1e4)/1e4,custo_unit:c,unidade:'g'};
+ if(!m){const r=await sb.from('insumos').insert({nome,tipo:'Matéria-prima',quantidade:0,minimo:0,...v}).select().single();if(r.data){I.push(r.data);Im.set(r.data.id,r.data)}return}
+ const d={};for(const k in v)if(k==='unidade'?m[k]!==v[k]:Math.abs(num(m[k])-v[k])>1e-6)d[k]=v[k];
+ if(Object.keys(d).length){xQuiet=Date.now()+4000;await sb.from('insumos').update(d).eq('id',m.id);Object.assign(m,d)}}
 async function xSync(){
  if(xBusy||!canW('produtos')&&!canW('insumos'))return;xBusy=true;
  try{
@@ -686,10 +694,10 @@ async function xSync(){
   for(const i of I){if(num(i.qtd_embalagem)>0&&num(i.preco_embalagem)>0){const c=num(i.preco_embalagem)/num(i.qtd_embalagem);
    await xSet('insumos',i.id,'custo_unit',c,i.custo_unit)}}
   const Im=new Map(I.map(i=>[i.id,i]));
-  for(const p of P){
+  for(const p of [...P].sort((a,b)=>isBase(b)-isBase(a))){
    const tot=F.filter(f=>f.produto_id===p.id).reduce((a,f)=>{const i=Im.get(f.insumo_id);if(!i)return a;const q=convX(f.quantidade,f.unidade||i.unidade,i);return q==null?a:a+(usoUma(i.id)?Math.ceil(q/(num(i.qtd_embalagem)||1)-1e-9)*num(i.preco_embalagem):q*num(i.custo_unit))},0);
    const c=Math.round(tot/(num(p.rendimento)||1)*1e6)/1e6;
-   await xSet('produtos',p.id,'custo',c,p.custo);
+   await xSet('produtos',p.id,'custo',c,p.custo);if(isBase(p))await xBase(p,tot,c,I,Im);
    if(['embalagem_total','tempo_min','tempos'].some(k=>p[k]!=null)){const ce=xExtra(p);
     await xSet('produtos',p.id,'custo_extra',ce,p.custo_extra)}}
  }catch(e){}finally{xBusy=false}}
@@ -1553,4 +1561,47 @@ async function orcView(){
 `;document.head.append(st)}
 
 
-</script></body></html>
+</script>
+<script>
+/* rótulos e atualização da receita Base */
+{const f=T.produtos.f,c=f.find(x=>x[0]==='categoria'),r=f.find(x=>x[0]==='rendimento');
+ if(c)c[1]='Categoria (escreva "Base" se for massa/recheio para usar em outras receitas)';
+ if(r)r[1]='Rende quantas unidades? (receita Base: quantas gramas rende)'}
+document.addEventListener('submit',e=>{if(e.target.id==='fm')setTimeout(()=>{try{xSync()}catch(_){}},1800)});
+</script>
+<style id="iphone-fix">
+/* ===== AJUSTE IPHONE: tela fixa, sem balançar, sem zoom ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden;width:100%;max-width:100%;-webkit-tap-highlight-color:transparent}
+body{width:100%;max-width:100%;position:relative;overflow-x:clip;overscroll-behavior-x:none;touch-action:manipulation}
+.app,.ct,main{max-width:100%}
+main>*,.ct>*{min-width:0;max-width:100%}
+img,svg,video,canvas{max-width:100%}
+.tw,.tabs,.sg-row,#aiQ{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+/* painéis fora da tela não podem aumentar a área rolável */
+#dr{visibility:hidden;transition:transform .25s,visibility 0s .25s}
+body.dr-open #dr{visibility:visible;transition:transform .25s,visibility 0s}
+.oqp-host{left:0!important;top:0!important;visibility:hidden;z-index:-1;overflow:hidden;height:0}
+@media(max-width:900px){
+ header.top{overflow:hidden;max-width:100%}
+ header.top h1#ttl{flex:1 1 0!important;min-width:0!important;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:clamp(22px,6.4vw,32px)!important}
+ #side{visibility:hidden;transition:transform .25s,visibility 0s .25s}
+ body.nav-open #side{visibility:visible;transition:transform .25s,visibility 0s}
+ /* 16px nos campos = o iPhone não dá zoom ao tocar */
+ input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea,#q,input.pi{font-size:16px!important}
+ .app,.lg{min-height:100vh;min-height:100dvh}
+ .top{position:sticky;top:0;padding-top:max(16px,env(safe-area-inset-top))!important;-webkit-backdrop-filter:blur(8px);transform:translateZ(0)}
+ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))!important}
+ #side{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+ #dr{padding-top:env(safe-area-inset-top);height:100vh;height:100dvh}
+ .df{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+ #tt{bottom:calc(20px + env(safe-area-inset-bottom))}
+ #lowB{top:calc(64px + env(safe-area-inset-top))}
+ body.nav-open,body.dr-open{overflow:hidden!important;touch-action:none}#dr,#side nav,#aiM,.db{touch-action:pan-y}
+}
+@media(max-width:700px){
+ #aiB{right:14px;bottom:calc(14px + env(safe-area-inset-bottom))!important}
+ #aiP{height:80vh;height:80dvh!important;padding-bottom:env(safe-area-inset-bottom)}
+ #aiM{overscroll-behavior:contain}
+}
+</style>
+</body></html>
