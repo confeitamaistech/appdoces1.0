@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="format-detection" content="telephone=no">
 <title>Doces da Analu</title>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#d72c62"><link rel="icon" href="favicon.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1553,4 +1553,38 @@ async function orcView(){
 `;document.head.append(st)}
 
 
-</script></body></html>
+</script>
+<style id="iphone-fix">
+/* ===== AJUSTE IPHONE: tela fixa, sem balançar, sem zoom ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden;width:100%;max-width:100%;-webkit-tap-highlight-color:transparent}
+body{width:100%;max-width:100%;position:relative;overflow-x:clip;overscroll-behavior-x:none;touch-action:manipulation}
+.app,.ct,main{max-width:100%}
+main>*,.ct>*{min-width:0;max-width:100%}
+img,svg,video,canvas{max-width:100%}
+.tw,.tabs,.sg-row,#aiQ{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+/* painéis fora da tela não podem aumentar a área rolável */
+#dr{visibility:hidden;transition:transform .25s,visibility 0s .25s}
+body.dr-open #dr{visibility:visible;transition:transform .25s,visibility 0s}
+.oqp-host{left:0!important;top:0!important;visibility:hidden;z-index:-1;overflow:hidden;height:0}
+@media(max-width:900px){
+ #side{visibility:hidden;transition:transform .25s,visibility 0s .25s}
+ body.nav-open #side{visibility:visible;transition:transform .25s,visibility 0s}
+ /* 16px nos campos = o iPhone não dá zoom ao tocar */
+ input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea,#q,input.pi{font-size:16px!important}
+ .app,.lg{min-height:100vh;min-height:100dvh}
+ .top{position:sticky;top:0;padding-top:max(16px,env(safe-area-inset-top))!important;-webkit-backdrop-filter:blur(8px);transform:translateZ(0)}
+ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))!important}
+ #side{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+ #dr{padding-top:env(safe-area-inset-top);height:100vh;height:100dvh}
+ .df{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+ #tt{bottom:calc(20px + env(safe-area-inset-bottom))}
+ #lowB{top:calc(64px + env(safe-area-inset-top))}
+ body.nav-open,body.dr-open{overflow:hidden!important;touch-action:none}#dr,#side nav,#aiM,.db{touch-action:pan-y}
+}
+@media(max-width:700px){
+ #aiB{right:14px;bottom:calc(14px + env(safe-area-inset-bottom))!important}
+ #aiP{height:80vh;height:80dvh!important;padding-bottom:env(safe-area-inset-bottom)}
+ #aiM{overscroll-behavior:contain}
+}
+</style>
+</body></html>
